@@ -13,7 +13,7 @@ _Pitock_ (from Piedmontese _pitòch_, "stingy") is a personal finance tool for p
 ![Inngest](https://img.shields.io/badge/Jobs-Inngest-111111)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[Web app → `pitock-web`](https://github.com/pitock/pitock-web) · [API contract → `openapi.json`](./openapi.json) · [Metrics → `pitock-web` README](https://github.com/pitock/pitock-web#-metrics--how-they-are-computed)
+[Web app → `pitock-web`](https://github.com/pitock-app/pitock-web) · [API contract → `openapi.json`](./openapi.json) · [Metrics → `pitock-web` README](https://github.com/pitock-app/pitock-web#-metrics--how-they-are-computed)
 
 </div>
 
@@ -26,7 +26,7 @@ _Pitock_ (from Piedmontese _pitòch_, "stingy") is a personal finance tool for p
 >
 > I kept paper receipts in a drawer and had no idea how much I spent, where, and whether
 > the same product cost less in another shop. Instead of writing the app line by line, I used it
-> as a testbed: **two AI coding agents** (one for this backend, one for the [web app](https://github.com/pitock/pitock-web))
+> as a testbed: **two AI coding agents** (one for this backend, one for the [web app](https://github.com/pitock-app/pitock-web))
 > built the whole system in parallel, milestone by milestone, from a written specification.
 >
 > My role was the one of a tech lead: write the spec, define the acceptance criteria, review
@@ -193,7 +193,7 @@ pending_upload → uploaded → processing → extracted
 ## 📐 Server-side metrics
 
 The heavy analytics (forecast, savings, price comparisons) live in the browser and are
-documented in the [web README](https://github.com/pitock/pitock-web#-metrics--how-they-are-computed).
+documented in the [web README](https://github.com/pitock-app/pitock-web#-metrics--how-they-are-computed).
 The backend owns the foundations they rely on.
 
 **Receipt date.** Every receipt $r$ is placed in time by
@@ -234,7 +234,7 @@ and a note explains the mismatch, so the user knows which receipts to double-che
 When unsure the model picks `utile`; discounts and non-product lines get no level. The value is stored
 on `extractions` and `receipt_items` (`null` for older extractions), can be edited by the user and is
 returned by `GET /v1/stats/dataset`. The avoidability index is computed in the browser
-([web README](https://github.com/pitock/pitock-web#8-avoidable-spending)).
+([web README](https://github.com/pitock-app/pitock-web#8-avoidable-spending)).
 
 **Merchant harmonization.** The same shop printed as `IN'S SUPERMERCATO`, `IN's supermercato` or
 `Lidl Italia S.r.l.` / `LIDL` becomes one merchant:
@@ -311,6 +311,25 @@ src/
 4. Deploy and check `https://<domain>/health`.
 
 The daily cron is declared in [`vercel.json`](./vercel.json).
+
+---
+
+## 📚 Documentation
+
+Detailed developer documentation lives in [`docs/`](./docs/README.md):
+
+| Page                                                 | Topic                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| [Architecture](./docs/architecture.md)               | Layers, modules, container, middleware, request lifecycle           |
+| [API reference](./docs/api.md)                       | Every endpoint with request/response shapes and error codes         |
+| [Data model](./docs/data-model.md)                   | Tables, relations, constraints, migrations, RLS                     |
+| [Extraction pipeline](./docs/extraction-pipeline.md) | Jobs, AI router, BYOK and fallback, post-processing, usage and cost |
+| [Chat assistant](./docs/chat.md)                     | Tools, number grounding check, limits                               |
+| [Bank reconciliation](./docs/reconciliation.md)      | Accounts, statement import, categorization, matching rules          |
+| [Configuration](./docs/configuration.md)             | Every environment variable                                          |
+| [Development](./docs/development.md)                 | Setup, scripts, local pipeline, tests, fixtures                     |
+| [Deployment](./docs/deployment.md)                   | Vercel, cron, Inngest, Supabase, migrations                         |
+| [Security](./docs/security.md)                       | Auth, isolation, rate limits, key encryption, CORS, logging         |
 
 ---
 
