@@ -16,6 +16,7 @@ import { requestId } from "./middleware/request-id.js";
 import { accountRoutes } from "./modules/account/account.routes.js";
 import { chatRoutes } from "./modules/chat/chat.routes.js";
 import { receiptsRoutes } from "./modules/receipts/receipts.routes.js";
+import { reconciliationRoutes } from "./modules/reconciliation/reconciliation.routes.js";
 import { settingsRoutes } from "./modules/settings/settings.routes.js";
 import { statsCronRoutes, statsRoutes } from "./modules/stats/stats.routes.js";
 import { usageRoutes } from "./modules/usage/usage.routes.js";
@@ -108,6 +109,7 @@ export function createApp(env: Env, opts: AppOptions = {}) {
   app.route("/", usageRoutes());
   app.route("/", statsRoutes());
   app.route("/", chatRoutes());
+  app.route("/", reconciliationRoutes());
   app.route("/", statsCronRoutes(env.CRON_SECRET));
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {

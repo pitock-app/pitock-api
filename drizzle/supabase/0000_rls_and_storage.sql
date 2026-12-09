@@ -16,6 +16,8 @@ alter table public.llm_usage enable row level security;
 alter table public.model_prices enable row level security;
 alter table public.stats_monthly enable row level security;
 alter table public.merchant_names enable row level security;
+alter table public.bank_accounts enable row level security;
+alter table public.bank_transactions enable row level security;
 -- Solo backend, nessuna policy: contatori del rate limit.
 alter table public.rate_limits enable row level security;
 
@@ -45,6 +47,14 @@ create policy stats_monthly_owner_select on public.stats_monthly
 
 drop policy if exists merchant_names_owner_select on public.merchant_names;
 create policy merchant_names_owner_select on public.merchant_names
+  for select to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists bank_accounts_owner_select on public.bank_accounts;
+create policy bank_accounts_owner_select on public.bank_accounts
+  for select to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists bank_transactions_owner_select on public.bank_transactions;
+create policy bank_transactions_owner_select on public.bank_transactions
   for select to authenticated using (user_id = (select auth.uid()));
 
 -- user_api_keys: RLS attiva e nessuna policy. Solo il backend (ruolo privilegiato) vi accede.

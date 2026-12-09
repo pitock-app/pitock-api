@@ -32,6 +32,8 @@ import { createExtractionEditService } from "./modules/extraction/extraction-edi
 import { createExtractionsRepo } from "./modules/extraction/extractions.repo.js";
 import { createReceiptsRepo } from "./modules/receipts/receipts.repo.js";
 import { createReceiptsService } from "./modules/receipts/receipts.service.js";
+import { createReconciliationRepo } from "./modules/reconciliation/reconciliation.repo.js";
+import { createReconciliationService } from "./modules/reconciliation/reconciliation.service.js";
 import { createSettingsRepo } from "./modules/settings/settings.repo.js";
 import { createSettingsService } from "./modules/settings/settings.service.js";
 import { createUsageRepo } from "./modules/usage/usage.repo.js";
@@ -75,6 +77,7 @@ export function buildContainer(env: Env, infra: Infra) {
   const cipher = keyCipher(env);
   const router = createAiRouter({ settings, usage, clock: infra.clock, cipher, env });
   const statsRepo = createStatsRepo(infra.db);
+  const bank = createReconciliationRepo(infra.db);
 
   return {
     auth: infra.auth,
@@ -88,7 +91,7 @@ export function buildContainer(env: Env, infra: Infra) {
       clock: infra.clock,
       maxUploadBytes: env.MAX_UPLOAD_BYTES,
     }),
-    extractionEdit: createExtractionEditService({ extractions, queue: infra.queue }),
+    extractionEdit: createExtractionEditService({ extractions, queue: infra.queue, bank }),
     extraction: createExtractionService({
       receipts,
       extractions,
@@ -138,6 +141,13 @@ export function buildContainer(env: Env, infra: Infra) {
       clock: infra.clock,
     }),
     usage: createUsageService({ usage, clock: infra.clock }),
+    reconciliation: createReconciliationService({
+      repo: bank,
+      clock: infra.clock,
+      router,
+      llm: infra.llm,
+      usage,
+    }),
   };
 }
 

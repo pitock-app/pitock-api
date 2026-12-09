@@ -46,7 +46,7 @@ const asSizeUnit = (u: string | null): SizeUnit | null =>
 const asAvoidability = (a: string | null): Avoidability | null =>
   (AVOIDABILITY as readonly string[]).includes(a ?? "") ? (a as Avoidability) : null;
 
-const asCategory = (c: string): Category =>
+export const asCategory = (c: string): Category =>
   (CATEGORIES as readonly string[]).includes(c) ? (c as Category) : "altro";
 
 type MerchantNames = (source: MerchantSource) => string | null;

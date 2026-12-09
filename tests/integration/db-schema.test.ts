@@ -39,6 +39,8 @@ describe("migrazioni su DB vuoto", () => {
       "select table_name from information_schema.tables where table_schema = 'public' order by table_name",
     );
     expect(rows.map((r) => r.table_name)).toEqual([
+      "bank_accounts",
+      "bank_transactions",
       "extractions",
       "llm_usage",
       "merchant_names",

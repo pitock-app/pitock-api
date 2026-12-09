@@ -116,6 +116,7 @@ export const StatsDatasetResponse = z
     items: z.array(
       z
         .object({
+          id: z.uuid(),
           receiptId: z.uuid(),
           description: z.string(),
           quantity: z.number().nullable(),

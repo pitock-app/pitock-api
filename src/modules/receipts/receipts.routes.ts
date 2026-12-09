@@ -10,7 +10,10 @@ import {
 } from "../../shared/openapi.js";
 import { createRouter } from "../../shared/router.js";
 import {
+  AvoidabilityPatch,
   CompleteResponse,
+  EntryParams,
+  EntryPatch,
   ExtractionDetail,
   ExtractionHistory,
   ExtractionPatch,
@@ -125,6 +128,20 @@ const patchExtraction = createRoute({
   },
 });
 
+const setAvoidability = createRoute({
+  method: "put",
+  path: "/v1/avoidability",
+  tags,
+  security,
+  summary: "Cambia l'evitabilità di una riga, di uno scontrino o di un movimento del conto",
+  request: { body: body(AvoidabilityPatch) },
+  responses: {
+    204: { description: "Evitabilità aggiornata" },
+    ...notFoundError,
+    ...commonErrors,
+  },
+});
+
 const reextract = createRoute({
   method: "post",
   path: "/v1/receipts/{id}/reextract",
@@ -151,6 +168,31 @@ const remove = createRoute({
   summary: "Cancella file, estrazioni e righe",
   request: { params: IdParam },
   responses: { 204: { description: "Cancellato" }, ...notFoundError, ...commonErrors },
+});
+
+const patchEntry = createRoute({
+  method: "patch",
+  path: "/v1/entries/{target}/{id}",
+  tags,
+  security,
+  summary: "Cambia categoria o esercente di una riga, di uno scontrino o di un movimento del conto",
+  request: { params: EntryParams, body: body(EntryPatch) },
+  responses: {
+    204: { description: "Voce aggiornata" },
+    ...notFoundError,
+    ...commonErrors,
+  },
+});
+
+const removeEntry = createRoute({
+  method: "delete",
+  path: "/v1/entries/{target}/{id}",
+  tags,
+  security,
+  summary:
+    "Elimina una riga (il totale dello scontrino scende del suo importo), uno scontrino o un movimento del conto",
+  request: { params: EntryParams },
+  responses: { 204: { description: "Eliminata" }, ...notFoundError, ...commonErrors },
 });
 
 export const receiptsRoutes = () =>
@@ -195,6 +237,10 @@ export const receiptsRoutes = () =>
         .extractionEdit.update(c.get("userId"), c.req.valid("param").id, c.req.valid("json"));
       return c.json(res, 200);
     })
+    .openapi(setAvoidability, async (c) => {
+      await c.get("container").extractionEdit.setAvoidability(c.get("userId"), c.req.valid("json"));
+      return c.body(null, 204);
+    })
     .openapi(reextract, async (c) => {
       const opts = c.req.valid("json") as ReextractInput | undefined;
       const res = await c
@@ -204,5 +250,18 @@ export const receiptsRoutes = () =>
     })
     .openapi(remove, async (c) => {
       await c.get("container").receipts.remove(c.get("userId"), c.req.valid("param").id);
+      return c.body(null, 204);
+    })
+    .openapi(patchEntry, async (c) => {
+      await c
+        .get("container")
+        .extractionEdit.updateEntry(c.get("userId"), c.req.valid("param"), c.req.valid("json"));
+      return c.body(null, 204);
+    })
+    .openapi(removeEntry, async (c) => {
+      const { target, id } = c.req.valid("param");
+      const { receipts, extractionEdit } = c.get("container");
+      if (target === "receipt") await receipts.remove(c.get("userId"), id);
+      else await extractionEdit.removeEntry(c.get("userId"), target, id);
       return c.body(null, 204);
     });

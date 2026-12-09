@@ -2,11 +2,9 @@ import type { Clock } from "../../ports/clock.port.js";
 import { LlmError, type LlmChatMessage, type LlmUsage } from "../../ports/llm.port.js";
 import type { LlmPort } from "../../ports/llm.port.js";
 import { DEFAULT_TIME_ZONE } from "../../shared/dates.js";
-import { AppError } from "../../shared/errors.js";
 import type { AiConfig, AiRouter } from "../ai/ai-router.js";
-import { ExtractionFailure } from "../extraction/extraction-errors.js";
+import { llmErrorToAppError, recordLlmCall } from "../ai/llm-call.js";
 import type { StatsRepo } from "../stats/stats.repo.js";
-import { costUsd } from "../usage/pricing.js";
 import type { UsageRepo } from "../usage/usage.repo.js";
 import { createChatTools, type ChatChart } from "./chat.tools.js";
 import { ungroundedNumbers } from "./grounding.js";
@@ -50,57 +48,15 @@ const regenerate = (bad: string[] | null): LlmChatMessage => ({
     : "Non hai risposto. Rispondi ora alla domanda con i dati che hai già ottenuto dagli strumenti.",
 });
 
-/** Errore dell'AI router o del provider → errore HTTP pubblico. */
-function toAppError(err: unknown, keySource: AiConfig["keySource"] | null): unknown {
-  if (err instanceof ExtractionFailure) {
-    if (err.code === "USER_KEY_MISSING" || err.code === "USER_KEY_INVALID")
-      return new AppError(err.code, err.message);
-    if (err.code === "PLATFORM_QUOTA_EXCEEDED") return new AppError(err.code, err.message);
-    return new AppError("SERVICE_UNAVAILABLE", err.message);
-  }
-  if (err instanceof LlmError) {
-    if (keySource === "user" && err.kind === "auth")
-      return new AppError("USER_KEY_INVALID", err.message);
-    if (keySource === "user" && err.kind === "quota")
-      return new AppError("USER_KEY_QUOTA", err.message);
-    return new AppError("PROVIDER_UNAVAILABLE", err.message);
-  }
-  return err;
-}
-
 /** Assistente sui dati di spesa: un agente con strumenti di sola lettura e il controllo dei numeri. */
 export function createChatService(d: ChatDeps) {
-  const record = async (
+  const record = (
     userId: string,
     config: AiConfig,
     started: Date,
     usage: LlmUsage | null,
     errorCode: string | null,
-  ) => {
-    const u = usage ?? { inputTokens: null, outputTokens: null, totalTokens: null };
-    const latencyMs = Math.max(0, d.clock.now().getTime() - started.getTime());
-    // Best-effort: un errore del DB sul tracciamento non deve far perdere la risposta all'utente.
-    try {
-      const price = await d.usage.findPrice(config.provider, config.model);
-      await d.usage.insertMany(userId, [
-        {
-          operation: "chat",
-          provider: config.provider,
-          model: config.model,
-          keySource: config.keySource,
-          ...u,
-          costUsd: costUsd(price, u.inputTokens, u.outputTokens),
-          latencyMs,
-          success: errorCode === null,
-          errorCode,
-          createdAt: started,
-        },
-      ]);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.error(JSON.stringify({ level: 50, msg: "chat: llm_usage non registrato", message }));
-    }
-  };
+  ) => recordLlmCall(d, userId, { operation: "chat", config, started, usage, errorCode });
 
   return {
     async ask(userId: string, messages: LlmChatMessage[]) {
@@ -109,7 +65,7 @@ export function createChatService(d: ChatDeps) {
         // shortcut: niente fallback sulla piattaforma se la chiave utente fallisce; aggiungerlo come in extraction.service se serve.
         config = (await d.router.resolveAiConfig(userId)).primary;
       } catch (err) {
-        throw toAppError(err, null);
+        throw llmErrorToAppError(err, null);
       }
 
       const { tools, calls, charts } = createChatTools(d.stats, userId);
@@ -132,7 +88,7 @@ export function createChatService(d: ChatDeps) {
         } catch (err) {
           const llmErr = err instanceof LlmError ? err : null;
           await record(userId, config, started, llmErr?.usage ?? null, llmErr?.kind ?? "internal");
-          throw toAppError(err, config.keySource);
+          throw llmErrorToAppError(err, config.keySource);
         }
       };
 

@@ -11,6 +11,8 @@ const TABLES = [
   "llm_usage",
   "model_prices",
   "stats_monthly",
+  "bank_accounts",
+  "bank_transactions",
 ];
 
 describe("drizzle/supabase/0000_rls_and_storage.sql", async () => {

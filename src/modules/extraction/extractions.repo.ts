@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../../infra/db/client.js";
 import { extractions, llmUsage, receiptItems, receiptsRaw } from "../../infra/db/schema/index.js";
 import type { NewLlmUsage } from "../usage/usage.repo.js";
@@ -175,6 +175,87 @@ export function createExtractionsRepo(db: Db) {
           .set({ status: "extracted", errorCode: null })
           .where(and(eq(receiptsRaw.userId, userId), eq(receiptsRaw.id, v.receiptId)));
         return extraction;
+      });
+    },
+
+    /** Evitabilità di una riga; false se la riga non è dell'utente. */
+    async setItemAvoidability(userId: string, itemId: string, value: string | null) {
+      const rows = await db
+        .update(receiptItems)
+        .set({ avoidability: value })
+        .where(and(eq(receiptItems.userId, userId), eq(receiptItems.id, itemId)))
+        .returning({ id: receiptItems.id });
+      return rows.length > 0;
+    },
+
+    /** Evitabilità dello scontrino nel complesso (estrazione corrente). */
+    async setReceiptAvoidability(userId: string, receiptId: string, value: string | null) {
+      const rows = await db
+        .update(extractions)
+        .set({ avoidability: value })
+        .where(
+          and(
+            eq(extractions.userId, userId),
+            eq(extractions.receiptId, receiptId),
+            eq(extractions.isCurrent, true),
+          ),
+        )
+        .returning({ id: extractions.id });
+      return rows.length > 0;
+    },
+
+    /** Categoria di una riga; false se la riga non è dell'utente. */
+    async setItemCategory(userId: string, itemId: string, category: string) {
+      const rows = await db
+        .update(receiptItems)
+        .set({ category })
+        .where(and(eq(receiptItems.userId, userId), eq(receiptItems.id, itemId)))
+        .returning({ id: receiptItems.id });
+      return rows.length > 0;
+    },
+
+    /** Campi dello scontrino nel complesso (estrazione corrente), segnati come corretti. */
+    async setReceiptFields(
+      userId: string,
+      receiptId: string,
+      fields: Pick<ExtractionFields, "category" | "merchantName" | "merchantBrand">,
+    ) {
+      const rows = await db
+        .update(extractions)
+        .set({ ...fields, editedByUser: true })
+        .where(
+          and(
+            eq(extractions.userId, userId),
+            eq(extractions.receiptId, receiptId),
+            eq(extractions.isCurrent, true),
+          ),
+        )
+        .returning({ id: extractions.id });
+      return rows.length > 0;
+    },
+
+    /**
+     * Toglie una riga e ne sottrae l'importo dal totale dello scontrino, così la spesa sparisce
+     * davvero e non ricompare come resto. False se la riga non è dell'utente.
+     */
+    async deleteItem(userId: string, itemId: string) {
+      return db.transaction(async (tx) => {
+        const [item] = await tx
+          .delete(receiptItems)
+          .where(and(eq(receiptItems.userId, userId), eq(receiptItems.id, itemId)))
+          .returning();
+        if (!item) return false;
+        // Stesso importo che la dashboard dà alla riga (`categoryLines`).
+        const amount =
+          item.amount ?? (item.unitPrice !== null ? item.unitPrice * (item.quantity ?? 1) : 0);
+        await tx
+          .update(extractions)
+          .set({
+            total: sql`case when ${extractions.total} is null then null else round(${extractions.total} - ${amount}, 2) end`,
+            editedByUser: true,
+          })
+          .where(and(eq(extractions.userId, userId), eq(extractions.id, item.extractionId)));
+        return true;
       });
     },
 

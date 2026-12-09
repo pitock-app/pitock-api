@@ -1,6 +1,7 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "../../infra/db/client.js";
 import {
+  bankAccounts,
   llmUsage,
   receiptsRaw,
   statsMonthly,
@@ -28,6 +29,8 @@ export function createAccountRepo(db: Db) {
         await tx.delete(userApiKeys).where(eq(userApiKeys.userId, userId));
         await tx.delete(userAiSettings).where(eq(userAiSettings.userId, userId));
         await tx.delete(receiptsRaw).where(eq(receiptsRaw.userId, userId));
+        // I movimenti spariscono a cascata con il loro conto.
+        await tx.delete(bankAccounts).where(eq(bankAccounts.userId, userId));
       });
     },
   };

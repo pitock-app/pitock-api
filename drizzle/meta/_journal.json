@@ -36,6 +36,34 @@
       "when": 1795619162708,
       "tag": "0004_chat_operation",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796767573198,
+      "tag": "0005_bank_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796769439413,
+      "tag": "0006_statement_operation",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796770535509,
+      "tag": "0007_bank_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796772503176,
+      "tag": "0008_bank_avoidability",
+      "breakpoints": true
     }
   ]
 }

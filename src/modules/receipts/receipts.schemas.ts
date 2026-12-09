@@ -81,6 +81,41 @@ const ItemInput = z.object({
 });
 export type ItemInput = z.infer<typeof ItemInput>;
 
+export const AvoidabilityPatch = z
+  .object({
+    target: z.enum(["item", "receipt", "bank"]).openapi({
+      description:
+        "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto",
+    }),
+    id: z.uuid().openapi({ description: "Id della riga, dello scontrino o del movimento" }),
+    avoidability: NullableAvoidability,
+  })
+  .openapi("AvoidabilityPatch");
+export type AvoidabilityPatch = z.infer<typeof AvoidabilityPatch>;
+
+export const EntryParams = z.object({
+  target: z.enum(["item", "receipt", "bank"]).openapi({
+    param: { name: "target", in: "path" },
+    description:
+      "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto",
+  }),
+  id: z.uuid().openapi({ param: { name: "id", in: "path" } }),
+});
+export type EntryParams = z.infer<typeof EntryParams>;
+
+export const EntryPatch = z
+  .object({
+    category: CategorySchema.optional(),
+    merchantName: text(200)
+      .optional()
+      .openapi({ description: "Solo per receipt e bank: diventa anche l'insegna" }),
+  })
+  .refine((p) => p.category !== undefined || p.merchantName !== undefined, {
+    message: "Indica almeno un campo",
+  })
+  .openapi("EntryPatch");
+export type EntryPatch = z.infer<typeof EntryPatch>;
+
 export const ManualReceiptInput = z
   .object({
     merchantName: text(200),

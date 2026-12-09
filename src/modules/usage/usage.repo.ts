@@ -51,7 +51,8 @@ export function createUsageRepo(db: Db) {
           and(
             eq(llmUsage.userId, userId),
             eq(llmUsage.keySource, "platform"),
-            inArray(llmUsage.operation, ["extract", "reextract"]),
+            // Un estratto conto PDF costa come uno scontrino: consuma la stessa quota.
+            inArray(llmUsage.operation, ["extract", "reextract", "statement"]),
             gte(llmUsage.createdAt, since),
           ),
         );

@@ -914,6 +914,32 @@
           }
         }
       },
+      "AvoidabilityPatch": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": ["item", "receipt", "bank"],
+            "description": "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id della riga, dello scontrino o del movimento"
+          },
+          "avoidability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Avoidability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["target", "id", "avoidability"]
+      },
       "ReextractInput": {
         "type": "object",
         "properties": {
@@ -925,6 +951,20 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          }
+        }
+      },
+      "EntryPatch": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "merchantName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Solo per receipt e bank: diventa anche l'insegna"
           }
         }
       },
@@ -1273,7 +1313,7 @@
           },
           "operation": {
             "type": "string",
-            "enum": ["extract", "reextract", "key_test", "chat"]
+            "enum": ["extract", "reextract", "key_test", "chat", "statement", "categorize"]
           },
           "provider": {
             "type": "string"
@@ -1550,6 +1590,10 @@
       "StatsItemFact": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "receiptId": {
             "type": "string",
             "format": "uuid"
@@ -1609,6 +1653,7 @@
           }
         },
         "required": [
+          "id",
           "receiptId",
           "description",
           "quantity",
@@ -1698,6 +1743,295 @@
           }
         },
         "required": ["messages"]
+      },
+      "BankAccountList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAccount"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "BankAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankAccountKind"
+          },
+          "transactionCount": {
+            "type": "integer"
+          },
+          "firstDate": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "lastDate": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["id", "name", "kind", "transactionCount", "firstDate", "lastDate", "createdAt"]
+      },
+      "BankAccountKind": {
+        "type": "string",
+        "enum": ["bank", "credit_card", "wallet"],
+        "description": "bank = conto corrente; credit_card = carta di credito saldata con un addebito mensile su un altro conto; wallet = Revolut, PayPal, Satispay, prepagate"
+      },
+      "BankAccountInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Revolut"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BankAccountKind"
+          }
+        },
+        "required": ["name", "kind"]
+      },
+      "StatementImportResult": {
+        "type": "object",
+        "properties": {
+          "imported": {
+            "type": "integer"
+          },
+          "duplicates": {
+            "type": "integer",
+            "description": "Movimenti già presenti da un import precedente, saltati"
+          },
+          "skipped": {
+            "type": "integer",
+            "description": "Righe senza data o importo leggibili, oppure rifiutate/annullate"
+          },
+          "inverted": {
+            "type": "boolean",
+            "description": "Importi positivi letti come spese (estratti della carta di credito)"
+          },
+          "columns": {
+            "type": ["object", "null"],
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string"
+              },
+              "description": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["date", "amount", "description"],
+            "description": "Colonne usate; null per i PDF, letti dal modello"
+          }
+        },
+        "required": ["imported", "duplicates", "skipped", "inverted", "columns"]
+      },
+      "StatementImportInput": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "example": "movimenti.xlsx"
+          },
+          "data": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000000,
+            "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+            "description": "Contenuto del file in base64: CSV, Markdown (tabella), Excel (xlsx, xls) o PDF. Le colonne si riconoscono da sole; i PDF li legge il modello AI configurato e consumano la quota come uno scontrino"
+          }
+        },
+        "required": ["fileName", "data"]
+      },
+      "CategorizeResult": {
+        "type": "object",
+        "properties": {
+          "categorized": {
+            "type": "integer",
+            "description": "Descrizioni classificate"
+          },
+          "remaining": {
+            "type": "boolean",
+            "description": "Ne restano altre: ripetere la richiesta per classificarle"
+          }
+        },
+        "required": ["categorized", "remaining"]
+      },
+      "Reconciliation": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "receipts": {
+                "type": "number",
+                "description": "Totale degli scontrini nel periodo"
+              },
+              "uncovered": {
+                "type": "number",
+                "description": "Spese dei conti senza scontrino"
+              },
+              "spending": {
+                "type": "number",
+                "description": "Spesa complessiva senza doppioni: scontrini + spese senza scontrino"
+              },
+              "covered": {
+                "type": "number",
+                "description": "Euro, 2 decimali"
+              },
+              "transfers": {
+                "type": "number",
+                "description": "Euro, 2 decimali"
+              },
+              "duplicates": {
+                "type": "number",
+                "description": "Euro, 2 decimali"
+              },
+              "settlements": {
+                "type": "number",
+                "description": "Euro, 2 decimali"
+              },
+              "income": {
+                "type": "number",
+                "description": "Euro, 2 decimali"
+              }
+            },
+            "required": [
+              "receipts",
+              "uncovered",
+              "spending",
+              "covered",
+              "transfers",
+              "duplicates",
+              "settlements",
+              "income"
+            ]
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "accountId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "Con segno: negativo = uscita"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "category": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Category"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Categoria delle uscite scelta dal modello; null se non ancora classificata"
+                },
+                "counterparty": {
+                  "type": ["string", "null"],
+                  "description": "Esercente ricavato dalla descrizione dal modello"
+                },
+                "avoidability": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Avoidability"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Evitabilità scelta dall'utente; null se non indicata"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/ReconciliationKind"
+                },
+                "relatedId": {
+                  "type": ["string", "null"],
+                  "format": "uuid",
+                  "description": "Movimento collegato: l'altra metà del giroconto, la riga che resta per un doppione, la prima riga della carta saldata"
+                },
+                "receiptId": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "merchantName": {
+                  "type": ["string", "null"],
+                  "description": "Esercente dello scontrino collegato"
+                }
+              },
+              "required": [
+                "id",
+                "accountId",
+                "accountName",
+                "date",
+                "amount",
+                "description",
+                "category",
+                "counterparty",
+                "avoidability",
+                "kind",
+                "relatedId",
+                "receiptId",
+                "merchantName"
+              ]
+            }
+          }
+        },
+        "required": ["from", "to", "totals", "transactions"]
+      },
+      "ReconciliationKind": {
+        "type": "string",
+        "enum": ["expense", "covered", "transfer", "duplicate", "settlement", "income"],
+        "description": "expense = spesa senza scontrino; covered = spesa già contata da uno scontrino; transfer = giroconto tra conti dell'utente; duplicate = stessa spesa registrata su un altro conto; settlement = addebito del saldo di una carta di credito; income = entrata"
       }
     },
     "parameters": {}
@@ -2706,6 +3040,92 @@
         }
       }
     },
+    "/v1/avoidability": {
+      "put": {
+        "tags": ["receipts"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cambia l'evitabilità di una riga, di uno scontrino o di un movimento del conto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvoidabilityPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Evitabilità aggiornata"
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Risorsa non trovata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/receipts/{id}/reextract": {
       "post": {
         "tags": ["receipts"],
@@ -2779,6 +3199,210 @@
           },
           "409": {
             "description": "Stato non compatibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/entries/{target}/{id}": {
+      "patch": {
+        "tags": ["receipts"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cambia categoria o esercente di una riga, di uno scontrino o di un movimento del conto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["item", "receipt", "bank"],
+              "description": "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto"
+            },
+            "required": true,
+            "description": "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto",
+            "name": "target",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Voce aggiornata"
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Risorsa non trovata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["receipts"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Elimina una riga (il totale dello scontrino scende del suo importo), uno scontrino o un movimento del conto",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["item", "receipt", "bank"],
+              "description": "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto"
+            },
+            "required": true,
+            "description": "item = riga di uno scontrino; receipt = scontrino nel complesso (estrazione corrente); bank = movimento di un conto",
+            "name": "target",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminata"
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Risorsa non trovata",
             "content": {
               "application/json": {
                 "schema": {
@@ -3925,6 +4549,601 @@
           },
           "502": {
             "description": "Provider LLM non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bank-accounts": {
+      "get": {
+        "tags": ["reconciliation"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Conti dell'utente con numero e date dei movimenti caricati",
+        "responses": {
+          "200": {
+            "description": "Conti",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["reconciliation"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Crea un conto (banca, carta di credito, Revolut, PayPal, …)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conto creato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Esiste già un conto con questo nome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bank-accounts/{id}": {
+      "delete": {
+        "tags": ["reconciliation"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancella il conto e tutti i suoi movimenti",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancellato"
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Risorsa non trovata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bank-accounts/{id}/import": {
+      "post": {
+        "tags": ["reconciliation"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Importa i movimenti da CSV, Markdown, Excel o PDF; quelli già presenti non si duplicano",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementImportInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Movimenti importati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Risorsa non trovata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PDF: chiave AI dell'utente mancante",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "PDF non supportato dal modello scelto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PDF: chiave AI dell'utente non valida o senza credito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PDF: provider AI non raggiungibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bank-accounts/categorize": {
+      "post": {
+        "tags": ["reconciliation"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Classifica con l'IA categoria ed esercente delle uscite non ancora classificate",
+        "responses": {
+          "200": {
+            "description": "Uscite classificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategorizeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Chiave AI dell'utente mancante",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Chiave AI dell'utente non valida o senza credito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Provider AI non raggiungibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servizio temporaneamente non disponibile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reconciliation": {
+      "get": {
+        "tags": ["reconciliation"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Movimenti di tutti i conti riconciliati tra loro e con gli scontrini: ogni spesa contata una volta",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Incluso. Default: 3 mesi prima di `to`"
+            },
+            "required": false,
+            "description": "Incluso. Default: 3 mesi prima di `to`",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Incluso. Default: oggi"
+            },
+            "required": false,
+            "description": "Incluso. Default: oggi",
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Riconciliazione del periodo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Richiesta non valida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token mancante o non valido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Troppe richieste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Errore interno",
             "content": {
               "application/json": {
                 "schema": {

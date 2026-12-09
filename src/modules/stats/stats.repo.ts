@@ -32,8 +32,8 @@ export interface StatsRange {
 export type Granularity = "month" | "year";
 
 /** Data dello scontrino: quella d'acquisto o, se manca, quella di caricamento. */
-const when = sql`coalesce(${extractions.purchasedAt}, ${receiptsRaw.createdAt})`;
-const localWhen = sql`(${when} at time zone ${sql.raw(`'${DEFAULT_TIME_ZONE}'`)})`;
+export const when = sql`coalesce(${extractions.purchasedAt}, ${receiptsRaw.createdAt})`;
+export const localWhen = sql`(${when} at time zone ${sql.raw(`'${DEFAULT_TIME_ZONE}'`)})`;
 const category = sql<string>`coalesce(${extractions.category}, 'altro')`;
 
 const aggregates = {
@@ -202,6 +202,7 @@ export function createStatsRepo(db: Db) {
           ? []
           : await db
               .select({
+                id: receiptItems.id,
                 receiptId: receiptsRaw.id,
                 description: receiptItems.description,
                 quantity: receiptItems.quantity,
