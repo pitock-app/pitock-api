@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { userConsents } from "../../src/infra/db/schema/index.js";
 import { recomputeStatsJob } from "../../src/jobs/recompute-stats.job.js";
 import { createTestApp, json, type TestApp } from "../helpers/app.js";
 import { JPEG } from "../helpers/fakes.js";
@@ -18,6 +19,7 @@ const USER_TABLES = [
   "user_ai_settings",
   "user_api_keys",
   "stats_monthly",
+  "user_consents",
 ] as const;
 
 const app = () => {
@@ -69,6 +71,13 @@ async function setup() {
     paymentMethod: "contanti",
     category: "ristorazione",
     items: [{ description: "Caffè", amount: 4.5 }],
+  });
+  await t.t.db.insert(userConsents).values({
+    userId: a,
+    kind: "terms",
+    version: "v",
+    givenAt: new Date(),
+    source: "signup_metadata",
   });
   await seedAiSettings(t.t.db, t.env, a, {
     mode: "byok",

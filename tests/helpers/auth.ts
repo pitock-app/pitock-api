@@ -11,7 +11,13 @@ export interface TestAuth {
   verifier: TokenVerifier;
   token: (
     userId: string,
-    opts?: { email?: string; issuer?: string; audience?: string; expiresIn?: string },
+    opts?: {
+      email?: string;
+      metadata?: unknown;
+      issuer?: string;
+      audience?: string;
+      expiresIn?: string;
+    },
   ) => Promise<string>;
   /** Token firmato con una chiave diversa da quella delle JWKS. */
   foreignToken: (userId: string) => Promise<string>;
@@ -29,7 +35,11 @@ export async function createTestAuth(): Promise<TestAuth> {
   });
 
   const sign = (key: CryptoKey, userId: string, o: Parameters<TestAuth["token"]>[1] = {}) =>
-    new SignJWT({ email: o.email ?? `${userId.slice(0, 8)}@example.test`, role: "authenticated" })
+    new SignJWT({
+      email: o.email ?? `${userId.slice(0, 8)}@example.test`,
+      role: "authenticated",
+      user_metadata: o.metadata,
+    })
       .setProtectedHeader({ alg: "ES256", kid: "test" })
       .setSubject(userId)
       .setIssuer(o.issuer ?? TEST_ISSUER)

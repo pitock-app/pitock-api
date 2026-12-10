@@ -158,6 +158,22 @@ Index: `(extraction_id, position)`.
 | `fallback_to_platform` | boolean     | default false            |
 | `updated_at`           | timestamptz |                          |
 
+### `user_consents`
+
+Consent register (GDPR art. 7.1), insert-only: no update/delete endpoint. Unique `(user_id, kind, version)`.
+Filled idempotently by `GET /v1/me` from the `user_metadata` claim of the verified JWT
+(`ON CONFLICT DO NOTHING`); deleted with the account.
+
+| Column        | Type           | Notes                               |
+| ------------- | -------------- | ----------------------------------- |
+| `id`          | uuid PK        |                                     |
+| `user_id`     | uuid           | FK `auth.users`, cascade            |
+| `kind`        | `consent_kind` | `terms`, `health`                   |
+| `version`     | text           | `consent_version` from the metadata |
+| `given_at`    | timestamptz    | client-declared time                |
+| `recorded_at` | timestamptz    | server time, default now()          |
+| `source`      | text           | e.g. `signup_metadata`              |
+
 ### `user_api_keys`
 
 Encrypted BYOK keys. Unique `(user_id, provider)`.
@@ -268,7 +284,7 @@ applied **after** the Drizzle migrations by `pnpm db:migrate`. It:
 - enables RLS on every table, including `rate_limits`;
 - creates `*_owner_select` policies for role `authenticated` (`user_id = auth.uid()`, **read only**) on
   `receipts_raw`, `extractions`, `receipt_items`, `user_ai_settings`, `llm_usage`, `stats_monthly`,
-  `merchant_names`, `bank_accounts`, `bank_transactions`;
+  `merchant_names`, `bank_accounts`, `bank_transactions`, `user_consents` (insert/update/delete revoked);
 - leaves `user_api_keys`, `model_prices` and `rate_limits` without policies, and revokes all privileges on
   `user_api_keys` from `anon` and `authenticated`;
 - creates or updates the private Storage bucket `receipts` with `file_size_limit = 10485760` and allowed MIME

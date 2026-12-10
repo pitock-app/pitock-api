@@ -128,11 +128,13 @@ Notes:
 
 `src/modules/ai/providers.ts` maps a provider to a Vercel AI SDK model:
 
-| Provider     | Package                       | Factory                                    |
-| ------------ | ----------------------------- | ------------------------------------------ |
-| `anthropic`  | `@ai-sdk/anthropic`           | `createAnthropic({ apiKey })(model)`       |
-| `openai`     | `@ai-sdk/openai`              | `createOpenAI({ apiKey })(model)`          |
-| `openrouter` | `@openrouter/ai-sdk-provider` | `createOpenRouter({ apiKey }).chat(model)` |
+| Provider     | Package                       | Factory                                                                               |
+| ------------ | ----------------------------- | ------------------------------------------------------------------------------------- |
+| `anthropic`  | `@ai-sdk/anthropic`           | `createAnthropic({ apiKey })(model)`                                                  |
+| `openai`     | `@ai-sdk/openai`              | `createOpenAI({ apiKey })(model)`                                                     |
+| `openrouter` | `@openrouter/ai-sdk-provider` | `createOpenRouter({ apiKey }).chat(model, { provider: { data_collection: "deny" } })` |
+
+OpenRouter requests always set `provider.data_collection: "deny"`, so providers that retain data or train on it are excluded (platform and BYOK keys alike).
 
 The platform model must accept images and PDFs.
 

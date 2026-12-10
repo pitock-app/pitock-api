@@ -7,6 +7,8 @@ import type { AppEnv } from "../types.js";
 export interface AuthUser {
   userId: string;
   email: string | null;
+  /** `user_metadata` del JWT (modificabile dal client: serve solo a registrare i consensi). */
+  metadata: unknown;
 }
 
 export interface TokenVerifier {
@@ -22,7 +24,11 @@ export interface JwtVerifierOptions {
 /** Audience dei token di accesso di Supabase Auth. */
 export const SUPABASE_AUDIENCE = "authenticated";
 
-const Claims = z.object({ sub: z.uuid(), email: z.string().optional() });
+const Claims = z.object({
+  sub: z.uuid(),
+  email: z.string().optional(),
+  user_metadata: z.unknown().optional(),
+});
 
 export function createJwtVerifier(opts: JwtVerifierOptions): TokenVerifier {
   return {
@@ -34,7 +40,7 @@ export function createJwtVerifier(opts: JwtVerifierOptions): TokenVerifier {
           algorithms: ["RS256", "ES256"],
         });
         const claims = Claims.parse(payload);
-        return { userId: claims.sub, email: claims.email ?? null };
+        return { userId: claims.sub, email: claims.email ?? null, metadata: claims.user_metadata };
       } catch (err) {
         if (err instanceof errors.JWKSTimeout || err instanceof errors.JWKSInvalid) {
           throw new AppError("SERVICE_UNAVAILABLE", "Verifica del token non disponibile");
@@ -56,5 +62,6 @@ export const requireAuth = () =>
     const user = await c.get("container").auth.verify(match[1]);
     c.set("userId", user.userId);
     c.set("email", user.email);
+    c.set("userMetadata", user.metadata);
     await next();
   });

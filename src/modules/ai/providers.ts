@@ -17,6 +17,7 @@ export const createProviderModel: ModelFactory = (provider, model, apiKey) => {
     case "openai":
       return createOpenAI({ apiKey })(model);
     case "openrouter":
-      return createOpenRouter({ apiKey }).chat(model);
+      // Privacy by default: esclude i provider che conservano i dati o li usano per addestrare.
+      return createOpenRouter({ apiKey }).chat(model, { provider: { data_collection: "deny" } });
   }
 };

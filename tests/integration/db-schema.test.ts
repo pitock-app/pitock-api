@@ -51,6 +51,7 @@ describe("migrazioni su DB vuoto", () => {
       "stats_monthly",
       "user_ai_settings",
       "user_api_keys",
+      "user_consents",
     ]);
   });
 

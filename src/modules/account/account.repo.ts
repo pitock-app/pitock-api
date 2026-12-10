@@ -6,6 +6,7 @@ import {
   receiptsRaw,
   statsMonthly,
   userAiSettings,
+  userConsents,
   userApiKeys,
 } from "../../infra/db/schema/index.js";
 
@@ -21,12 +22,19 @@ export function createAccountRepo(db: Db) {
       return rows.flatMap((r) => (r.path ? [r.path] : []));
     },
 
+    /** Registro dei consensi: solo inserimento, idempotente sulla chiave (utente, tipo, versione). */
+    async recordConsents(rows: (typeof userConsents.$inferInsert)[]): Promise<void> {
+      if (rows.length === 0) return;
+      await db.insert(userConsents).values(rows).onConflictDoNothing();
+    },
+
     /** Cancella tutte le righe dell'utente in una transazione (estrazioni e righe a cascata). */
     async deleteAllData(userId: string): Promise<void> {
       await db.transaction(async (tx) => {
         await tx.delete(llmUsage).where(eq(llmUsage.userId, userId));
         await tx.delete(statsMonthly).where(eq(statsMonthly.userId, userId));
         await tx.delete(userApiKeys).where(eq(userApiKeys.userId, userId));
+        await tx.delete(userConsents).where(eq(userConsents.userId, userId));
         await tx.delete(userAiSettings).where(eq(userAiSettings.userId, userId));
         await tx.delete(receiptsRaw).where(eq(receiptsRaw.userId, userId));
         // I movimenti spariscono a cascata con il loro conto.

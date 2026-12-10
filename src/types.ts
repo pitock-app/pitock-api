@@ -9,5 +9,6 @@ export interface AppEnv {
     container: Container;
     userId: string;
     email: string | null;
+    userMetadata: unknown;
   };
 }

@@ -6,6 +6,7 @@ import type { SettingsRepo } from "../settings/settings.repo.js";
 import { platformQuota } from "../usage/quota.js";
 import type { UsageRepo } from "../usage/usage.repo.js";
 import type { AccountRepo } from "./account.repo.js";
+import { consentRecords } from "./consents.js";
 
 export interface AccountDeps {
   account: AccountRepo;
@@ -22,8 +23,15 @@ const STORAGE_BATCH = 100;
 
 export function createAccountService(d: AccountDeps) {
   return {
-    async me(userId: string, email: string | null) {
-      const s = await d.settings.getAiSettings(userId);
+    async me(userId: string, email: string | null, metadata?: unknown) {
+      const consents = consentRecords(metadata).map((r) => ({ ...r, userId }));
+      const [s] = await Promise.all([
+        d.settings.getAiSettings(userId),
+        // Il registro non deve rompere /v1/me; log senza dati personali.
+        d.account.recordConsents(consents).catch(() => {
+          console.error("consensi: registrazione non riuscita");
+        }),
+      ]);
       const byok = s?.mode === "byok";
       return {
         userId,

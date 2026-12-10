@@ -47,7 +47,9 @@ const deleteAccount = createRoute({
 export const accountRoutes = () =>
   createRouter()
     .openapi(me, async (c) => {
-      const res = await c.get("container").account.me(c.get("userId"), c.get("email"));
+      const res = await c
+        .get("container")
+        .account.me(c.get("userId"), c.get("email"), c.get("userMetadata"));
       return c.json(res, 200);
     })
     .openapi(deleteAccount, async (c) => {

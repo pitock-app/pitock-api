@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { userAiSettings } from "../../src/infra/db/schema/index.js";
+import { userAiSettings, userConsents } from "../../src/infra/db/schema/index.js";
 import { createTestApp, json, type TestApp } from "../helpers/app.js";
 import { seedExtractedFile } from "../helpers/seed.js";
 
@@ -76,5 +76,25 @@ describe("GET /v1/me", () => {
     );
     expect(body.ai).toEqual({ mode: "byok", provider: "openai", model: "m-1" });
     expect(body.platformQuota.used).toBe(2);
+  });
+
+  it("registra i consensi dei metadati in modo idempotente e tollera metadati assenti", async () => {
+    const u = await h.t.createUser();
+    const metadata = {
+      consent_version: "2026-12-b",
+      terms_accepted_at: "2026-12-01T10:00:00.000Z",
+      health_consent_at: "2026-12-01T10:00:05.000Z",
+    };
+    const call = async () =>
+      h.app.request("/v1/me", {
+        headers: { Authorization: `Bearer ${await h.auth.token(u, { metadata })}` },
+      });
+    expect((await call()).status).toBe(200);
+    expect((await call()).status).toBe(200);
+    const rows = await h.t.db.select().from(userConsents);
+    const mine = rows.filter((r) => r.userId === u);
+    expect(mine.map((r) => r.kind).sort()).toEqual(["health", "terms"]);
+    expect(mine[0]?.recordedAt).toBeInstanceOf(Date);
+    expect((await h.call(await h.t.createUser(), "GET", "/v1/me")).status).toBe(200);
   });
 });

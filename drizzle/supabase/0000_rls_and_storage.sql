@@ -12,6 +12,7 @@ alter table public.extractions enable row level security;
 alter table public.receipt_items enable row level security;
 alter table public.user_ai_settings enable row level security;
 alter table public.user_api_keys enable row level security;
+alter table public.user_consents enable row level security;
 alter table public.llm_usage enable row level security;
 alter table public.model_prices enable row level security;
 alter table public.stats_monthly enable row level security;
@@ -56,6 +57,12 @@ create policy bank_accounts_owner_select on public.bank_accounts
 drop policy if exists bank_transactions_owner_select on public.bank_transactions;
 create policy bank_transactions_owner_select on public.bank_transactions
   for select to authenticated using (user_id = (select auth.uid()));
+
+-- user_consents: registro dei consensi, il client ne legge solo le proprie righe e non scrive mai.
+drop policy if exists user_consents_owner_select on public.user_consents;
+create policy user_consents_owner_select on public.user_consents
+  for select to authenticated using (user_id = (select auth.uid()));
+revoke insert, update, delete on table public.user_consents from anon, authenticated;
 
 -- user_api_keys: RLS attiva e nessuna policy. Solo il backend (ruolo privilegiato) vi accede.
 -- model_prices: RLS attiva e nessuna policy. I prezzi arrivano al frontend solo tramite le API.
