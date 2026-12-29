@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, ilike, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../../infra/db/client.js";
-import { extractions, receiptsRaw } from "../../infra/db/schema/index.js";
+import { extractions, receiptItems, receiptsRaw } from "../../infra/db/schema/index.js";
 import { timestamptz } from "../../infra/db/timestamptz.js";
 import type { Cursor } from "../../shared/pagination.js";
 
@@ -107,6 +107,12 @@ export function createReceiptsRepo(db: Db) {
           total: extractions.total,
           currency: extractions.currency,
           category: extractions.category,
+          method: extractions.method,
+          confidence: extractions.confidence,
+          userConfirmedAt: extractions.userConfirmedAt,
+          itemsSum: sql<
+            number | null
+          >`(select round(sum(${receiptItems.amount}), 2)::float8 from ${receiptItems} where ${receiptItems.extractionId} = ${extractions.id})`,
         })
         .from(receiptsRaw)
         .leftJoin(

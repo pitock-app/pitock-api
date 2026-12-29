@@ -70,3 +70,13 @@ export function tiledPrompt(count: number): string {
     "riportate una sola volta. Estrai i dati di questo documento."
   );
 }
+
+/** Prompt con i dati già confermati dall'utente: il modello li rispetta e completa il resto. */
+export function confirmedPrompt(base: string, confirmed: unknown): string {
+  return (
+    "L'utente ha già controllato e corretto questa lettura: i valori seguenti sono definitivi. " +
+    "Riportali esattamente, non cambiarli, non aggiungere né togliere righe; " +
+    "compila solo i campi che sono null leggendo il documento.\n" +
+    `${JSON.stringify(confirmed)}\n${base}`
+  );
+}

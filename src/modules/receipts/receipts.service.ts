@@ -15,6 +15,7 @@ import {
 import { decodeCursor, toPage } from "../../shared/pagination.js";
 import type { UsageRepo } from "../usage/usage.repo.js";
 import type { ExtractionsRepo } from "../extraction/extractions.repo.js";
+import { reviewOf } from "../extraction/review.js";
 import { toExtraction, toItemFields, toReceipt, asCategory } from "./receipts.mappers.js";
 import type { ReceiptListFilters, ReceiptsRepo } from "./receipts.repo.js";
 import type { ManualReceiptInput, ReceiptListQuery } from "./receipts.schemas.js";
@@ -211,6 +212,9 @@ export function createReceiptsService(d: ReceiptsDeps) {
           total: r.total,
           currency: r.currency,
           category: asCategory(r.category),
+          ...(r.status === "extracted" && r.method
+            ? { review: reviewOf({ ...r, method: r.method, itemsSum: r.itemsSum }) }
+            : {}),
           createdAt: r.createdAt.toISOString(),
         })),
       };
@@ -223,7 +227,11 @@ export function createReceiptsService(d: ReceiptsDeps) {
     },
 
     /** Rimette lo scontrino in coda; il job crea una nuova estrazione corrente (B3). */
-    async reextract(userId: string, id: string, opts: { provider?: Provider; model?: string }) {
+    async reextract(
+      userId: string,
+      id: string,
+      opts: { provider?: Provider; model?: string; confirmCurrent?: boolean },
+    ) {
       const r = await requireReceipt(userId, id);
       if (r.source === "manual") {
         throw new AppError("INVALID_STATE", "Gli scontrini manuali non si rielaborano");
@@ -238,6 +246,7 @@ export function createReceiptsService(d: ReceiptsDeps) {
       const reextract = {
         ...(opts.provider ? { provider: opts.provider } : {}),
         ...(opts.model ? { model: opts.model } : {}),
+        ...(opts.confirmCurrent ? { confirmCurrent: true } : {}),
       };
       await d.queue.send("receipt/uploaded", { receiptId: id, userId, reextract });
       return { status: "uploaded" as const };

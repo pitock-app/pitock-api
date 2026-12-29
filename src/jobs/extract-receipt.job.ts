@@ -13,6 +13,7 @@ export const ReceiptUploadedEvent = z.object({
     .object({
       provider: z.enum(PROVIDERS).optional(),
       model: z.string().min(1).max(200).optional(),
+      confirmCurrent: z.boolean().optional(),
     })
     .optional(),
 });
@@ -30,6 +31,7 @@ export function extractReceiptJob(extraction: ExtractionService) {
             reextract: {
               ...(reextract.provider ? { provider: reextract.provider } : {}),
               ...(reextract.model ? { model: reextract.model } : {}),
+              ...(reextract.confirmCurrent ? { confirmCurrent: true } : {}),
             },
           }
         : {}),

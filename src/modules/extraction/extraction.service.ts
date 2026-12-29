@@ -11,8 +11,10 @@ import type { NewLlmUsage, UsageRepo } from "../usage/usage.repo.js";
 import { ExtractionFailure, type ExtractionErrorCode } from "./extraction-errors.js";
 import { ReceiptExtraction } from "./extraction.schema.js";
 import type { ExtractionsRepo } from "./extractions.repo.js";
+import { confirmedForPrompt, mergeConfirmed } from "./merge-confirmed.js";
 import { postprocess } from "./postprocess.js";
 import {
+  confirmedPrompt,
   EXTRACTION_INSTRUCTIONS,
   EXTRACTION_PROMPT,
   PROMPT_VERSION,
@@ -95,6 +97,10 @@ export function createExtractionService(d: ExtractionDeps) {
       );
       if (!claimed) return { status: "skipped", reason: `stato ${r.status}` };
 
+      // Letta dopo la transizione atomica, prima che la nuova estrazione sostituisca la corrente.
+      const confirmed = reextract?.confirmCurrent
+        ? await d.extractions.findCurrent(userId, receiptId)
+        : undefined;
       const storagePath = r.storagePath;
       const mimeType = r.mimeType as MimeType;
       const operation = reextract ? ("reextract" as const) : ("extract" as const);
@@ -132,6 +138,9 @@ export function createExtractionService(d: ExtractionDeps) {
         return calls.length - 1;
       };
 
+      const withConfirmed = (base: string) =>
+        confirmed ? confirmedPrompt(base, confirmedForPrompt(confirmed)) : base;
+
       /** Una chiamata più un retry se l'output non supera la validazione Zod. */
       const attempt = async (config: AiConfig, files: LlmFile[]): Promise<Success> => {
         for (let i = 0; i < MAX_ATTEMPTS; i++) {
@@ -142,7 +151,9 @@ export function createExtractionService(d: ExtractionDeps) {
               model: config.model,
               apiKey: config.apiKey,
               instructions: EXTRACTION_INSTRUCTIONS,
-              prompt: files.length > 1 ? tiledPrompt(files.length) : EXTRACTION_PROMPT,
+              prompt: withConfirmed(
+                files.length > 1 ? tiledPrompt(files.length) : EXTRACTION_PROMPT,
+              ),
               files,
               schema: ReceiptExtraction,
               abortSignal: deadline,
@@ -168,7 +179,12 @@ export function createExtractionService(d: ExtractionDeps) {
 
       const fail = async (code: ExtractionErrorCode): Promise<ExtractionOutcome> => {
         await d.usage.insertMany(userId, calls);
-        await d.receipts.update(userId, receiptId, { status: "failed", errorCode: code });
+        // Con dati confermati le correzioni restano la lettura corrente: resta `extracted` (giallo)
+        // e `errorCode` dice al client di proporre "Riprova".
+        await d.receipts.update(userId, receiptId, {
+          status: confirmed ? "extracted" : "failed",
+          errorCode: code,
+        });
         return { status: "failed", errorCode: code };
       };
 
@@ -198,6 +214,7 @@ export function createExtractionService(d: ExtractionDeps) {
         const pp = postprocess(success.output);
         if (!pp.isReceipt) return await fail("NOT_A_RECEIPT");
 
+        const merged = confirmed ? mergeConfirmed(pp, confirmed) : pp;
         const extraction = await d.extractions.saveLlmExtraction(userId, {
           receiptId,
           provider: success.config.provider,
@@ -206,8 +223,9 @@ export function createExtractionService(d: ExtractionDeps) {
           promptVersion: PROMPT_VERSION,
           rawJson: success.raw,
           confidence: pp.confidence,
-          fields: pp.fields,
-          items: pp.items,
+          fields: merged.fields,
+          items: merged.items,
+          ...(confirmed ? { userConfirmedAt: d.clock.now() } : {}),
           usage: calls,
           successfulCall: success.callIndex,
         });

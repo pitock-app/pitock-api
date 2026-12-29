@@ -398,6 +398,14 @@
           "editedByUser": {
             "type": "boolean"
           },
+          "userConfirmedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Quando l'utente ha confermato i dati con salvataggio e rilancio riuscito"
+          },
+          "review": {
+            "$ref": "#/components/schemas/Review"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -432,6 +440,8 @@
           "notes",
           "isCurrent",
           "editedByUser",
+          "userConfirmedAt",
+          "review",
           "createdAt",
           "items"
         ]
@@ -461,6 +471,11 @@
         "type": "string",
         "enum": ["essenziale", "utile", "superfluo"],
         "description": "Evitabilità della spesa: essenziale (necessità), utile (rimandabile o più economica), superfluo (evitabile)"
+      },
+      "Review": {
+        "type": "string",
+        "enum": ["attention", "ok"],
+        "description": "attention = da controllare (giallo: confidenza bassa, righe diverse dal totale o dati mancanti); ok = verde"
       },
       "ReceiptItem": {
         "type": "object",
@@ -728,6 +743,16 @@
               }
             ]
           },
+          "review": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "description": "Presente solo per scontrini extracted"
+              }
+            ]
+          },
           "thumbnailUrl": {
             "type": "string",
             "format": "uri"
@@ -951,6 +976,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "confirmCurrent": {
+            "type": "boolean",
+            "description": "Il modello riceve l'estrazione corrente come dati confermati dall'utente, che prevalgono sempre; se riesce, lo scontrino diventa verde. Se fallisce lo scontrino resta extracted con errorCode."
           }
         }
       },

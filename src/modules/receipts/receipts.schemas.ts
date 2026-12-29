@@ -18,6 +18,10 @@ export const ReceiptSource = z.enum(["camera", "file", "manual"]).openapi("Recei
 export const ReceiptStatus = z
   .enum(["pending_upload", "uploaded", "processing", "extracted", "failed"])
   .openapi("ReceiptStatus");
+export const ReviewSchema = z.enum(["attention", "ok"]).openapi("Review", {
+  description:
+    "attention = da controllare (giallo: confidenza bassa, righe diverse dal totale o dati mancanti); ok = verde",
+});
 export const MimeTypeSchema = z.enum(ALLOWED_MIME_TYPES).openapi("MimeType");
 
 const MAX_AMOUNT = 9_999_999_999.99;
@@ -206,6 +210,10 @@ export const ExtractionDetail = z
     notes: z.string().nullable(),
     isCurrent: z.boolean(),
     editedByUser: z.boolean(),
+    userConfirmedAt: z.iso.datetime().nullable().openapi({
+      description: "Quando l'utente ha confermato i dati con salvataggio e rilancio riuscito",
+    }),
+    review: ReviewSchema,
     createdAt: z.iso.datetime(),
     items: z.array(ReceiptItem),
   })
@@ -255,6 +263,9 @@ export const ReceiptListItem = z
     total: z.number().nullable(),
     currency: z.string().nullable(),
     category: NullableCategory,
+    review: ReviewSchema.optional().openapi({
+      description: "Presente solo per scontrini extracted",
+    }),
     thumbnailUrl: z.url().optional(),
     createdAt: z.iso.datetime(),
   })
@@ -292,6 +303,10 @@ export const ReextractBody = z
   .object({
     provider: z.enum(PROVIDERS).optional(),
     model: text(200).optional(),
+    confirmCurrent: z.boolean().optional().openapi({
+      description:
+        "Il modello riceve l'estrazione corrente come dati confermati dall'utente, che prevalgono sempre; se riesce, lo scontrino diventa verde. Se fallisce lo scontrino resta extracted con errorCode.",
+    }),
   })
   .openapi("ReextractInput");
 

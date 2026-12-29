@@ -57,6 +57,8 @@ export interface LlmExtractionValues {
   confidence: number;
   fields: ExtractionFields;
   items: ItemFields[];
+  /** Dati confermati dall'utente: l'estrazione nasce verde e marcata come corretta. */
+  userConfirmedAt?: Date;
   /** Tutte le chiamate fatte per questa estrazione, comprese quelle fallite. */
   usage: NewLlmUsage[];
   /** Indice in `usage` della chiamata che ha prodotto l'estrazione. */
@@ -157,6 +159,9 @@ export function createExtractionsRepo(db: Db) {
             promptVersion: v.promptVersion,
             rawJson: v.rawJson,
             confidence: v.confidence,
+            ...(v.userConfirmedAt
+              ? { userConfirmedAt: v.userConfirmedAt, editedByUser: true }
+              : {}),
           })
           .returning();
         if (!extraction) throw new Error("insert extractions senza risultato");

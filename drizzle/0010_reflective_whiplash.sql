@@ -1,0 +1,1 @@
+ALTER TABLE "extractions" ADD COLUMN "user_confirmed_at" timestamp with time zone;

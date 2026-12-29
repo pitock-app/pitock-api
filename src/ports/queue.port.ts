@@ -5,8 +5,11 @@ export interface QueueEvents {
   "receipt/uploaded": {
     receiptId: string;
     userId: string;
-    /** Solo per `reextract`: override facoltativo del modello. */
-    reextract?: { provider?: Provider; model?: string };
+    /**
+     * Solo per `reextract`: override facoltativo del modello; con `confirmCurrent` l'estrazione
+     * corrente è trattata come confermata dall'utente (prevale sul modello).
+     */
+    reextract?: { provider?: Provider; model?: string; confirmCurrent?: boolean };
   };
   "stats/recompute": { userId: string };
 }

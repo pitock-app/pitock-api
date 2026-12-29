@@ -9,6 +9,7 @@ import {
   type SizeUnit,
 } from "../extraction/extraction.schema.js";
 import type { ExtractionWithItems, ItemFields, ItemRow } from "../extraction/extractions.repo.js";
+import { reviewOf, sumAmounts } from "../extraction/review.js";
 import type { ItemInput } from "./receipts.schemas.js";
 import type { ReceiptRow } from "./receipts.repo.js";
 
@@ -95,6 +96,8 @@ export const toExtraction = (e: ExtractionWithItems) => ({
   notes: e.notes,
   isCurrent: e.isCurrent,
   editedByUser: e.editedByUser,
+  userConfirmedAt: isoOrNull(e.userConfirmedAt),
+  review: reviewOf({ ...e, itemsSum: sumAmounts(e.items) }),
   createdAt: iso(e.createdAt),
   items: e.items.map(toItem),
 });

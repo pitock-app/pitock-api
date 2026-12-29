@@ -93,6 +93,8 @@ export const extractions = pgTable(
     notes: text("notes"),
     isCurrent: boolean("is_current").notNull().default(true),
     editedByUser: boolean("edited_by_user").notNull().default(false),
+    /** Quando l'utente ha confermato i dati (salvataggio + rilancio riuscito): lo scontrino è verde. */
+    userConfirmedAt: timestamp("user_confirmed_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
