@@ -107,7 +107,7 @@ Versioned extraction results. Exactly one row per receipt has `is_current = true
 | `method`                                     | `extraction_method` |                                              |
 | `provider`, `model`                          | text                | null for manual                              |
 | `key_source`                                 | `key_source`        | null for manual                              |
-| `prompt_version`                             | text                | e.g. `v11`; null for manual                  |
+| `prompt_version`                             | text                | e.g. `v12`; null for manual                  |
 | `raw_json`                                   | jsonb, not null     | raw model output, or the manual request body |
 | `merchant_name`                              | text                | as printed                                   |
 | `merchant_brand`                             | text                | shop sign ("Lidl"), distinct from legal name |

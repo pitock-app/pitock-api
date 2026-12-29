@@ -24,7 +24,8 @@ const rows = await db
     amount: receiptItems.amount,
   })
   .from(receiptItems);
-const hits = rows.filter((r) => isBreakdownLine(r.description));
+// Gli sconti negativi sono righe volute (prompt v12): restano.
+const hits = rows.filter((r) => isBreakdownLine(r.description) && !(Number(r.amount) < 0));
 console.table(hits);
 
 if (process.argv.includes("--apply") && hits.length > 0) {

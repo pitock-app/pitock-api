@@ -31,13 +31,34 @@ const BREAKDOWN_LINE =
 
 export const isBreakdownLine = (description: string) => BREAKDOWN_LINE.test(description);
 
+/** Sconti e abbuoni sul totale: se servono a far tornare i conti restano come righe negative. */
+const DISCOUNT_LINE = /^\W*(sconto|sconti|abbuono)(?![a-z])/i;
+
 /** Normalizza l'output del modello e ne abbassa la confidenza se i conti non tornano. */
 export function postprocess(out: ReceiptExtraction): PostprocessResult {
   let confidence = out.confidence;
   let notes = out.notes || null;
   const total = round(out.total, 2);
   const taxTotal = round(out.tax_total, 2);
-  const products = out.items.filter((i) => !isBreakdownLine(i.description));
+  let products = out.items.filter((i) => !isBreakdownLine(i.description));
+  const discounts = out.items.filter(
+    (i) => DISCOUNT_LINE.test(i.description) && i.amount !== null && i.amount < 0,
+  );
+  const sumOf = (rows: { amount: number | null }[]) =>
+    rows.reduce((acc, r) => acc + (r.amount ?? 0), 0);
+  // Sconto sul totale: le righe prodotto sommano al subtotale, non al pagato. Lo sconto si
+  // tiene come riga negativa solo se con lui i conti tornano; altrimenti è rumore e si scarta.
+  const isDiscount = new Set<unknown>();
+  if (total !== null && discounts.length > 0) {
+    const sum = sumOf(products);
+    if (
+      Math.abs(sum - total) > SUM_TOLERANCE &&
+      Math.abs(sum + sumOf(discounts) - total) <= SUM_TOLERANCE
+    ) {
+      products = [...products, ...discounts];
+      discounts.forEach((d) => isDiscount.add(d));
+    }
+  }
 
   const amounts = products.map((i) => i.amount).filter((a): a is number => a !== null);
   /** Fattore per portare le righe a IVA inclusa; 1 se sono già importi pagati. */
@@ -87,18 +108,24 @@ export function postprocess(out: ReceiptExtraction): PostprocessResult {
       avoidability: out.avoidability ?? null,
       notes,
     },
-    items: products.map((i) => ({
-      description: i.description,
-      quantity: round(i.quantity, 3),
-      unitPrice: round(eur(i.unit_price === null ? null : i.unit_price * gross), 2),
-      amount: round(eur(i.amount === null ? null : i.amount * gross), 2),
-      vatRate: round(i.vat_rate, 2),
-      category: i.category,
-      normalizedName: clean(i.normalized_name),
-      brand: clean(i.brand),
-      size: i.size && i.size > 0 ? round(i.size, 3) : null,
-      sizeUnit: i.size && i.size > 0 ? (i.size_unit ?? null) : null,
-      avoidability: i.avoidability ?? null,
-    })),
+    items: products.map((i) => {
+      // Lo sconto è una riga negativa senza categoria, nome o evitabilità: non è un prodotto.
+      const discount = isDiscount.has(i);
+      return {
+        description: i.description,
+        quantity: discount ? null : round(i.quantity, 3),
+        unitPrice: discount
+          ? null
+          : round(eur(i.unit_price === null ? null : i.unit_price * gross), 2),
+        amount: round(eur(i.amount === null ? null : i.amount * gross), 2),
+        vatRate: round(i.vat_rate, 2),
+        category: discount ? null : i.category,
+        normalizedName: discount ? null : clean(i.normalized_name),
+        brand: discount ? null : clean(i.brand),
+        size: !discount && i.size && i.size > 0 ? round(i.size, 3) : null,
+        sizeUnit: !discount && i.size && i.size > 0 ? (i.size_unit ?? null) : null,
+        avoidability: discount ? null : (i.avoidability ?? null),
+      };
+    }),
   };
 }

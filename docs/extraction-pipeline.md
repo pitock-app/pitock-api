@@ -203,9 +203,9 @@ A redacted warning line (status and first 500 chars of the provider body) is log
 ### Prompt and schema
 
 `src/modules/extraction/prompts.ts` holds the instructions (Italian) and `PROMPT_VERSION` (currently
-`v11`), stored on each extraction. The prompt tells the model, among other things, to omit tax codes,
+`v12`), stored on each extraction. The prompt tells the model, among other things, to omit tax codes,
 personal names and card numbers; to treat invoices and bills as receipts; to fold per-item discounts into
-the item amount; to report VAT-inclusive line amounts; and to exclude total-breakdown lines.
+the item amount; to report VAT-inclusive line amounts; and to report receipt-level discounts as negative `Sconto` lines; and to exclude other total-breakdown lines.
 
 `src/modules/extraction/extraction.schema.ts` defines `ReceiptExtraction`: `is_receipt`, merchant fields,
 `purchased_at` (ISO, no offset = `Europe/Rome`), `currency`, `total`, `tax_total`, `payment_method`,
@@ -218,7 +218,10 @@ none). Fields added after the first prompt versions are optional so older models
 `src/modules/extraction/postprocess.ts`:
 
 1. Lines whose description starts with a breakdown keyword (IVA/VAT, accise, imponibile, subtotale, totale,
-   sconto, abbuono) are dropped.
+   sconto, abbuono) are dropped, except discount lines (`sconto`/`abbuono` with a negative amount) that are
+   needed to reconcile the sum: with product sum `S'` and `|S' - T| > 0.05` but `|S' + D - T| <= 0.05`
+   (`D` = sum of the discounts), they are kept as negative items (no category, name, brand or avoidability),
+   so lines sum to the paid total. Clients already exclude negative items from product statistics.
 2. **Sum check.** With line amounts summing to `S` and total `T`:
    - `|S - T| <= 0.05`: fine;
    - else if `tax_total` is set and `|S + tax - T| <= 0.05` (net lines on an invoice): every line amount and

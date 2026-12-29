@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "v11";
+export const PROMPT_VERSION = "v12";
 
 export const EXTRACTION_INSTRUCTIONS =
   "Sei un estrattore di dati da scontrini, ricevute e fatture. Ricevi un'immagine, un PDF o più immagini consecutive dello stesso documento. " +
@@ -50,8 +50,13 @@ export const EXTRACTION_INSTRUCTIONS =
   'stampato sotto un prodotto (es. "SCONTO 20%", "PROMO -0,50") va sottratto dalla riga di quel ' +
   "prodotto, con `amount` al netto dello sconto e `unit_price` = `amount` / `quantity`, e non va " +
   "riportato come riga a sé. " +
-  "`total` è sempre il totale finale effettivamente pagato. Le righe di scorporo del totale " +
-  "(IVA, accise, imponibile, subtotali, sconti o abbuoni sul totale) non sono prodotti: non " +
+  "Uno sconto, un abbuono o un buono applicato al subtotale o al totale (non a un prodotto " +
+  'preciso, es. "SCONTO SUBTOTALE -2,90") va invece riportato come una riga a sé con ' +
+  '`description` che inizia per "Sconto", `amount` negativo, `quantity` e `unit_price` null, ' +
+  "`category` null e senza `avoidability`: le righe prodotto restano al prezzo stampato e la somma " +
+  "di tutte le righe, sconto compreso, è il totale. " +
+  "`total` è sempre il totale finale effettivamente pagato. Le altre righe di scorporo del totale " +
+  "(IVA, accise, imponibile, subtotali) non sono prodotti: non " +
   "riportarle tra le righe; l'IVA complessiva va solo in `tax_total`.";
 
 export const EXTRACTION_PROMPT = "Estrai i dati di questo documento.";

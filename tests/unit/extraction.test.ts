@@ -127,6 +127,39 @@ describe("postprocess", () => {
     expect(r.confidence).toBe(0.92);
   });
 
+  it("tiene lo sconto sul totale come riga negativa quando fa tornare i conti", () => {
+    const line = (
+      description: string,
+      amount: number,
+      category: "alimentari" | null = "alimentari",
+    ) => ({
+      description,
+      quantity: 1,
+      unit_price: amount,
+      amount,
+      vat_rate: null,
+      category,
+      normalized_name: "x",
+      avoidability: "utile" as const,
+    });
+    const r = postprocess(
+      parse({
+        total: 10,
+        items: [line("Pasta", 7.9), line("Sugo", 5), line("SCONTO SUBTOTALE", -2.9)],
+      }),
+    );
+    expect(r.items.map((i) => i.amount)).toEqual([7.9, 5, -2.9]);
+    expect(r.items[2]).toMatchObject({
+      quantity: null,
+      unitPrice: null,
+      category: null,
+      normalizedName: null,
+      avoidability: null,
+    });
+    expect(r.confidence).toBe(0.92);
+    expect(r.fields.notes ?? "").not.toMatch(/non coincide/);
+  });
+
   it("porta a IVA inclusa le righe di una fattura al netto: si salva il prezzo pagato", () => {
     const line = (description: string, quantity: number, unit_price: number, amount: number) => ({
       description,
